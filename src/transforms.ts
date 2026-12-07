@@ -104,6 +104,10 @@ export class Translation extends Transform {
         const axes:string[] = this.vect.toArray().map( (val) => val.toFixed(2) );
         return `T(${axes.join(",")})`;
     }
+    
+    toVector3():Vector3{
+        return this.vect;
+    }
 }
 export class Rotation extends Transform{
 
@@ -396,6 +400,47 @@ export function relativeRotation( base: Translation, aimAt : Translation): Rotat
     })();
     return new Rotation(
         new Quaternion().setFromEuler( new Euler(x_ang,y_ang,0.0,"YXZ") , false)
+    );
+}
+
+/*
+    Evaluates the relative rotation required to rotate an X3D Viewpoint
+    so that it is "looking" in the direction defined by a displacement vector;
+    if the viewpoint is postitioned at vector location; then an object
+    at location + displacement is in view
+    
+    Remember that for both an IIIF Camera and X3D Viewpoint, if they are
+    initially positions so that their intrinsic, right-handed xyz axes are 
+    aligned with global axes, they are looking in the -Z direction
+    
+    evaluates the Rotation transform required to rotate vector
+    pointing in the -Z direcction to be parallel to a Vector3 instance
+    passed as argument
+    using the procedure specified in Presentation 4
+    with a rotation by extrinsic Euler angles in XYZ order (with Z equal to 0)
+    
+    Edge cases: 
+    1. if disp.length == 0.0; will return the identity rotation
+    2. gimbal-lock case: if the disp argument is parallel to Y extrinsic Y axis
+                         the the extrinsic Y rotation angle is arbitrarily set to 0
+    
+*/
+
+export function relative_rotation_from_displacement( disp:Vector3):Rotation{
+    if (disp.length() == 0.0) return new Rotation( new Quaternion());    
+    const unit:Vector3 = disp.clone().normalize();
+    const xz_projection:Vector3 = unit.clone().setComponent(1, 0.0);
+    
+    const y_angle:number = (()=> {
+        if (xz_projection.length() == 0.0) return 0.0;
+        return Math.atan2( -xz_projection.x,  -xz_projection.z);
+    })();
+    
+    
+    const x_angle:number = Math.atan2( unit.y, xz_projection.length());
+    
+    return new Rotation(
+        new Quaternion().setFromEuler( new Euler(x_angle,y_angle,0,"YXZ") , false)
     );
 }
 
